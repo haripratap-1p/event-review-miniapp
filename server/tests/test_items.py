@@ -28,7 +28,7 @@ def test_result_rules() -> None:
         "label": "Partial frisk",
         "tone": "partial",
         "missed": ["Neck"],
-        "checked": ["Hip/Waist", "Left ankle"],
+        "checked": ["Hip/Waist", "Left roll-up"],
     }
     complete = items.result({"frisked": True, "checkpoints": dict.fromkeys(items.PARTS, True)})
     assert complete["label"] == "Complete frisk" and complete["checked"][3] == "Hip/Waist"

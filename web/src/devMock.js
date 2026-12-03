@@ -1,5 +1,5 @@
 // dev-only stand-in for the review server (?dev=1); never part of the production build
-const PARTS = ["Neck", "Shoulders", "Underarms", "Hip/Waist", "Left knee", "Right knee", "Left ankle", "Right ankle"];
+const PARTS = ["Neck", "Shoulders", "Underarms", "Hip/Waist", "Left knee", "Right knee", "Left roll-up", "Right roll-up"];
 const CLIPS = ["testsrc", "testsrc2", "smptebars"];
 const neutral = (label) => ({ label, tone: "neutral", missed: [], checked: [] });
 

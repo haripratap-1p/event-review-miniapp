@@ -18,8 +18,8 @@ PARTS = {
     "hip_waist": "Hip/Waist",
     "left_knee": "Left knee",
     "right_knee": "Right knee",
-    "left_ankle": "Left ankle",
-    "right_ankle": "Right ankle",
+    "left_ankle": "Left roll-up",
+    "right_ankle": "Right roll-up",
 }
 STEM = {"reject": re.compile(r"event-[\w-]+"), "bookmark": re.compile(r"bookmark-[\w-]+")}
 CAMERA = re.compile(r"\w{1,32}")

@@ -1,4 +1,4 @@
-const PARTS = ["Neck", "Shoulders", "Underarms", "Hip/Waist", "Left knee", "Right knee", "Left ankle", "Right ankle"];
+const PARTS = ["Neck", "Shoulders", "Underarms", "Hip/Waist", "Left knee", "Right knee", "Left roll-up", "Right roll-up"];
 
 // obstruction counts as red like "not frisked"
 const toneOf = (result) => (/obstruction/i.test(result.label) ? "not_frisked" : result.tone);
