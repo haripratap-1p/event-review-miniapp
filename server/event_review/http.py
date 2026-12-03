@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
         extra = dict(extra or {})
         self.send_response(code)
         self.send_header("Access-Control-Allow-Origin", get_settings().origin)
-        self.send_header("Access-Control-Allow-Headers", "X-Init-Data, Content-Type, Range")
+        self.send_header("Access-Control-Allow-Headers", "X-Init-Data, X-Admin-Token, Content-Type, Range")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length")
         self.send_header("Access-Control-Max-Age", "600")

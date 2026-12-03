@@ -128,3 +128,8 @@ def test_team_counts_answers(configured, get, api) -> None:
     assert (people[1]["rejects"], people[1]["bookmarks"], people[1]["ok"], people[1]["bad"]) == (1, 1, 2, 0)
     assert (people[2]["rejects"], people[2]["ok"], people[2]["bad"]) == (1, 0, 1)
     assert people[1]["last_seen_ist"] != "-"
+
+
+def test_cors_allows_the_admin_token_header(get) -> None:
+    status, _, headers = get("/api/items?kind=reject", {"Origin": "https://haripratap-1p.github.io"})
+    assert "X-Admin-Token" in headers["Access-Control-Allow-Headers"]
