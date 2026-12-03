@@ -25,7 +25,10 @@ PARTS = {
 STEM = {"reject": re.compile(r"event-[\w-]+"), "bookmark": re.compile(r"bookmark-[\w-]+")}
 CAMERA = re.compile(r"\w{1,32}")
 MAX_REASONS, MAX_REASON = 10, 60
+MIN_CUT = 0.5
+MAX_CLEAN_START = 0.05
 _cache: dict = {}  # sidecar path -> (mtime, parsed json)
+_probes: dict = {}
 
 
 class Rejected(Exception):
@@ -55,21 +58,31 @@ class Item:
     def window(self) -> tuple | None:
         return event_window(self.id) if self.kind == "reject" else None
 
-    def cut(self, camera: str) -> tuple | None:
-        window = self.window
+    def span(self, camera: str) -> tuple | None:
         clip = next((c for c in self.clips if c["camera"] == camera), None)
-        if not window or not clip:
+        probed = _probe(self.original(camera))
+        if not clip or not probed:
             return None
         try:
-            clip_start = datetime.fromisoformat(clip["start"]).timestamp()
-            clip_end = datetime.fromisoformat(clip["end"]).timestamp()
+            origin = datetime.fromisoformat(clip["start"]).timestamp() + probed[0]
         except (KeyError, TypeError, ValueError):
             return None
-        begin, end = max(window[0], clip_start), min(window[1], clip_end)
-        return (begin - clip_start, end - begin) if end > begin else None
+        return origin, origin + probed[1]
+
+    def cut(self, camera: str) -> tuple | None:
+        starts = [p[0] for c in self.cameras if (p := _probe(self.original(c)))]
+        spans = {c: s for c in self.cameras if (s := self.span(c))}
+        if camera not in spans or any(start > MAX_CLEAN_START for start in starts):
+            return None
+        begin = max(s[0] for s in spans.values())
+        end = min(s[1] for s in spans.values())
+        window = self.window
+        if window:
+            begin, end = max(begin, window[0]), min(end, window[1])
+        return (begin - spans[camera][0], end - begin) if end - begin >= MIN_CUT else None
 
     def proxy(self, camera: str) -> Path:
-        suffix = "_event" if self.cut(camera) else ""
+        suffix = "_cut" if self.cut(camera) else ""
         return get_settings().proxies_dir / f"{self.id}_{camera}{suffix}.mp4"
 
     def clip_file(self, camera: str) -> Path | None:
@@ -77,6 +90,29 @@ class Item:
         if camera not in self.cameras:
             return None
         return next((f for f in (self.proxy(camera), self.original(camera)) if f.is_file()), None)
+
+
+def _probe(path: Path) -> tuple | None:
+    try:
+        key = (path, path.stat().st_mtime)
+    except OSError:
+        return None
+    if key not in _probes:
+        found = None
+        try:
+            out = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=start_time,duration", "-of", "json", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            ).stdout
+            fmt = json.loads(out)["format"]
+            found = (float(fmt["start_time"]), float(fmt["duration"]))
+        except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+            pass
+        _probes[key] = found
+    return _probes[key]
 
 
 def _read(path: Path) -> dict | None:

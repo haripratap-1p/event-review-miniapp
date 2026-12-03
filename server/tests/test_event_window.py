@@ -52,24 +52,46 @@ def stamp(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
 
 
-def test_cut_clamps_to_the_saved_clip(monkeypatch, tmp_path) -> None:
-    clip = {"camera": "cam1", "start": stamp(1000), "end": stamp(1070)}
-    item = items.Item("event-x", "reject", 1, tmp_path, {}, ("cam1",), (clip,))
-    monkeypatch.setattr(items, "event_window", lambda _id: (1010.0, 1040.0))
-    assert item.cut("cam1") == (10.0, 30.0)
-    monkeypatch.setattr(items, "event_window", lambda _id: (990.0, 1040.0))
-    assert item.cut("cam1") == (0.0, 40.0)
-    monkeypatch.setattr(items, "event_window", lambda _id: (1060.0, 1090.0))
-    assert item.cut("cam1") == (60.0, 10.0)
-    monkeypatch.setattr(items, "event_window", lambda _id: (2000.0, 2010.0))
+def make_item(tmp_path, probes, window=None, monkeypatch=None):
+    clips = tuple({"camera": cam, "start": stamp(1000), "end": stamp(1070)} for cam in probes)
+    for cam in probes:
+        (tmp_path / f"event-x_{cam}.mp4").write_bytes(b"x")
+    monkeypatch.setattr(items, "_probe", lambda path: probes[path.stem.split("_")[1]])
+    monkeypatch.setattr(items, "event_window", lambda _id: window)
+    return items.Item("event-x", "reject", 1, tmp_path, {}, tuple(probes), clips)
+
+
+def test_cameras_trimmed_to_the_part_both_show(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (0.0, 70.0), "cam2": (0.0, 62.0)}, None, monkeypatch)
+    assert item.cut("cam1") == (0.0, 62.0)
+    assert item.cut("cam2") == (0.0, 62.0)
+
+
+def test_event_window_narrows_the_cut(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (0.0, 70.0), "cam2": (0.0, 70.0)}, (1015.0, 1040.0), monkeypatch)
+    assert item.cut("cam1") == (15.0, 25.0)
+    assert item.cut("cam2") == (15.0, 25.0)
+
+
+def test_shifted_old_clips_are_left_whole(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (7.0, 63.0), "cam2": (0.0, 70.0)}, (1015.0, 1040.0), monkeypatch)
     assert item.cut("cam1") is None
     assert item.cut("cam2") is None
 
 
-def test_no_window_keeps_plain_proxy_name(monkeypatch, tmp_path, settings) -> None:
-    clip = {"camera": "cam1", "start": stamp(1000), "end": stamp(1070)}
-    item = items.Item("event-x", "reject", 1, tmp_path, {}, ("cam1",), (clip,))
-    monkeypatch.setattr(items, "event_window", lambda _id: None)
+def test_event_before_the_footage_is_clamped(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (0.0, 70.0), "cam2": (0.0, 70.0)}, (990.0, 1040.0), monkeypatch)
+    assert item.cut("cam1") == (0.0, 40.0)
+
+
+def test_no_overlap_means_no_cut(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (0.0, 70.0)}, (2000.0, 2010.0), monkeypatch)
+    assert item.cut("cam1") is None
+    assert item.cut("cam2") is None
+
+
+def test_proxy_name_marks_a_cut(monkeypatch, tmp_path, settings) -> None:
+    item = make_item(tmp_path, {"cam1": (0.0, 70.0)}, None, monkeypatch)
+    assert item.proxy("cam1").name == "event-x_cam1_cut.mp4"
+    monkeypatch.setattr(items, "_probe", lambda path: None)
     assert item.proxy("cam1").name == "event-x_cam1.mp4"
-    monkeypatch.setattr(items, "event_window", lambda _id: (1010.0, 1040.0))
-    assert item.proxy("cam1").name == "event-x_cam1_event.mp4"
