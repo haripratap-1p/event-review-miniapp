@@ -73,10 +73,10 @@ def test_event_window_narrows_the_cut(monkeypatch, tmp_path) -> None:
     assert item.cut("cam2") == (15.0, 25.0)
 
 
-def test_shifted_old_clips_are_left_whole(monkeypatch, tmp_path) -> None:
-    item = make_item(tmp_path, {"cam1": (7.0, 63.0), "cam2": (0.0, 70.0)}, (1015.0, 1040.0), monkeypatch)
-    assert item.cut("cam1") is None
-    assert item.cut("cam2") is None
+def test_shifted_old_clips_are_aligned_by_their_start_times(monkeypatch, tmp_path) -> None:
+    item = make_item(tmp_path, {"cam1": (2.0, 68.0), "cam2": (8.0, 62.0)}, None, monkeypatch)
+    assert item.cut("cam1") == (6.0, 62.0)
+    assert item.cut("cam2") == (0.0, 62.0)
 
 
 def test_event_before_the_footage_is_clamped(monkeypatch, tmp_path) -> None:

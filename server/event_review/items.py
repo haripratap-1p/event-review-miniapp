@@ -26,7 +26,6 @@ STEM = {"reject": re.compile(r"event-[\w-]+"), "bookmark": re.compile(r"bookmark
 CAMERA = re.compile(r"\w{1,32}")
 MAX_REASONS, MAX_REASON = 10, 60
 MIN_CUT = 0.5
-MAX_CLEAN_START = 0.05
 _cache: dict = {}  # sidecar path -> (mtime, parsed json)
 _probes: dict = {}
 
@@ -70,9 +69,8 @@ class Item:
         return origin, origin + probed[1]
 
     def cut(self, camera: str) -> tuple | None:
-        starts = [p[0] for c in self.cameras if (p := _probe(self.original(c)))]
         spans = {c: s for c in self.cameras if (s := self.span(c))}
-        if camera not in spans or any(start > MAX_CLEAN_START for start in starts):
+        if camera not in spans:
             return None
         begin = max(s[0] for s in spans.values())
         end = min(s[1] for s in spans.values())
