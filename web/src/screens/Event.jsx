@@ -28,10 +28,31 @@ function Team({ kind, votes }) {
   );
 }
 
-export default function Event({ detail, onAnswer, onAdvance, onPrev, onNext, onList }) {
+function Reviewers({ votes }) {
+  if (!votes.all) return null;
+  return (
+    <section className="card reviewers">
+      <h2>All reviewers</h2>
+      {votes.all.length === 0 ? (
+        <p className="muted">Nobody has answered yet.</p>
+      ) : (
+        <ul>
+          {votes.all.map((a, i) => (
+            <li key={i}>
+              <b>{a.name}</b> ({verdictLabel(a.verdict)}): {[...a.reasons, a.note].filter(Boolean).join(", ") || "no reason given"}
+              <span className="muted"> · {a.time_ist}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function Event({ detail, onAnswer, onAdvance, readOnly, onPrev, onNext, onList }) {
   const [picking, setPicking] = useState(null);
   const area = useRef(null);
-  const open = !!detail && !detail.votes.mine && !picking;
+  const open = !readOnly && !!detail && !detail.votes.mine && !picking;
   const [yes, no] = VERDICTS[detail ? detail.kind : "reject"];
   const drag = useSwipe(area, { enabled: open, onCommit: swipe });
 
@@ -80,10 +101,10 @@ export default function Event({ detail, onAnswer, onAdvance, onPrev, onNext, onL
           <span className={`stamp ${drag.dx > 0 ? "yes" : "no"}`} style={{ opacity: ratio }}>{(drag.dx > 0 ? yes : no).label}</span>
         )}
         <EventCard item={detail} />
-        <div className="cards"><Team kind={detail.kind} votes={votes} /></div>
+        <div className="cards"><Team kind={detail.kind} votes={votes} /><Reviewers votes={votes} /></div>
       </div>
-      {!votes.mine && <p className="hint">← swipe {no.label} · {yes.label} swipe →</p>}
-      <VerdictBar kind={detail.kind} mine={votes.mine} onPick={(verdict) => setPicking({ verdict, swiped: false })} onChange={() => onAnswer(detail, "clear", [], "")} />
+      {!readOnly && !votes.mine && <p className="hint">← swipe {no.label} · {yes.label} swipe →</p>}
+      {!readOnly && <VerdictBar kind={detail.kind} mine={votes.mine} onPick={(verdict) => setPicking({ verdict, swiped: false })} onChange={() => onAnswer(detail, "clear", [], "")} />}
       {picking && (
         <ReasonSheet
           kind={detail.kind}

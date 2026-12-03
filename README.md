@@ -22,6 +22,7 @@ Settings come from environment variables; see `deploy/review.env.example`:
 |---|---|
 | `EVENT_REVIEW_BOT_TOKEN`, `EVENT_REVIEW_CHAT_ID` | empty (API refuses everyone) |
 | `EVENT_REVIEW_BOT_USERNAME`, `EVENT_REVIEW_APP_SHORT_NAME` | empty (needed by `pin`) |
+| `EVENT_REVIEW_ADMIN_USERNAME`, `EVENT_REVIEW_ADMIN_PASS_HASH` | `haripratap`, empty (admin needs both; the hash is `salt$scrypt`, made with `event_review.admin.make_hash`) |
 | `EVENT_REVIEW_PORT` | 8789 (bound to 127.0.0.1) |
 | `EVENT_REVIEW_ORIGIN` | `https://haripratap-1p.github.io` (CORS) |
 | `EVENT_REVIEW_REJECTED_DIR`, `EVENT_REVIEW_BOOKMARKED_DIR` | `~/AI-ML/Rejected_events`, `~/AI-ML/Bookmarked_events` |

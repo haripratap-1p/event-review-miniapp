@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import IST, KINDS, MAX_NOTE, VERDICTS, get_settings
+from .admin import ist_text
 from .event_window import event_window
 from .store import db, reviews
 from .viewer import Viewer
@@ -232,7 +233,7 @@ def _votes(rows: list, viewer: Viewer) -> dict:
         "result": None,
         "notes": [],
     }
-    if mine:
+    if mine or viewer.admin:
         ok = sum(_is_ok(r["verdict"]) for r in rows)
         notes = [
             {
@@ -245,6 +246,17 @@ def _votes(rows: list, viewer: Viewer) -> dict:
             if r["note"] or r["reasons"] not in (None, "[]")
         ]
         out.update(ok=ok, bad=len(rows) - ok, result=majority(rows), notes=notes)
+    if viewer.admin:
+        out["all"] = [
+            {
+                "name": r["user_name"],
+                "verdict": r["verdict"],
+                "reasons": json.loads(r["reasons"] or "[]"),
+                "note": r["note"],
+                "time_ist": ist_text(r["ts"]),
+            }
+            for r in sorted(rows, key=lambda r: r["ts"])
+        ]
     return out
 
 
@@ -256,9 +268,15 @@ def listing(kind: str, viewer: Viewer) -> dict:
     for item in scan(kind):
         rows = by_item.get(item.id, [])
         mine = next((r["verdict"] for r in rows if r["user_id"] == viewer.user_id), None)
-        items.append({**_summary(item), "mine": mine, "team": majority(rows) if mine else None})
+        extra = {}
+        if viewer.admin:
+            ok = sum(_is_ok(r["verdict"]) for r in rows)
+            extra = {"answers": len(rows), "split": 0 < ok < len(rows)}
+        items.append({**_summary(item), "mine": mine, "team": majority(rows) if mine else None, **extra})
     return {
         "me": viewer.first_name,
+        "is_admin": viewer.eligible,
+        "admin_on": viewer.admin,
         "kind": kind,
         "items": items,
         "total": len(items),

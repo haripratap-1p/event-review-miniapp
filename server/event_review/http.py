@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 
-from . import items
+from . import admin, items
 from .config import IST, KINDS, MAX_BODY, get_settings
 from .viewer import Denied, Viewer, viewer_from
 
@@ -62,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _viewer(self) -> Viewer | None:
         try:
-            return viewer_from(self.headers.get("X-Init-Data", ""))
+            return viewer_from(self.headers.get("X-Init-Data", ""), self.headers.get("X-Admin-Token", ""))
         except Denied as e:
             self._json(e.status, {"error": str(e)})
             return None
@@ -141,6 +141,10 @@ class Handler(BaseHTTPRequestHandler):
         viewer = self._viewer()
         if not viewer:
             return
+        if url.path == "/api/admin/team":
+            if not viewer.admin:
+                return self._json(403, {"error": "admin only"})
+            return self._json(200, {"people": admin.team()})
         if url.path == "/api/items":
             kind = urllib.parse.parse_qs(url.query).get("kind", [""])[0]
             if kind not in KINDS:
@@ -153,12 +157,45 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, items.detail(item, viewer, clip_link))
         self._json(404, {"error": "not found"})
 
+    def _admin_login(self) -> None:
+        size = int(self.headers.get("Content-Length", "0") or 0)
+        if size > MAX_BODY:
+            return self._json(413, {"error": "too large"})
+        try:
+            body = json.loads(self.rfile.read(size) or b"{}")
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "bad request"})
+        user, password = body.get("user"), body.get("pass")
+        if self.headers.get("X-Init-Data"):
+            viewer = self._viewer()
+            if not viewer:
+                return
+            if not viewer.eligible:
+                return self._json(403, {"error": "admin only"})
+            user = get_settings().admin_username
+        if not isinstance(user, str) or not isinstance(password, str) or not password or len(password) > 64 or len(user) > 64:
+            return self._json(400, {"error": "bad request"})
+        try:
+            token = admin.login(user, password)
+        except admin.Locked as e:
+            return self._json(429, {"error": f"too many wrong tries, wait {e.seconds // 60 + 1} minutes"})
+        if not token:
+            return self._json(401, {"error": "wrong username or pass"})
+        self._json(200, {"token": token, "expires_in": admin.TOKEN_TTL})
+
     def do_POST(self) -> None:
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/admin/login":
+            return self._admin_login()
         viewer = self._viewer()
         if not viewer:
             return
-        if urllib.parse.urlparse(self.path).path != "/api/review":
+        if path != "/api/review":
             return self._json(404, {"error": "not found"})
+        if viewer.user_id == 0:
+            return self._json(403, {"error": "the admin view is read-only"})
         size = int(self.headers.get("Content-Length", "0") or 0)
         if size > MAX_BODY:
             return self._json(413, {"error": "too large"})

@@ -3,7 +3,7 @@ import ThemeButton from "../components/ThemeButton.jsx";
 const TITLES = { reject: "Rejected events", bookmark: "Bookmarks" };
 export { TITLES };
 
-export default function Home({ lists, onOpen }) {
+export default function Home({ lists, onOpen, onAdmin, adminSession }) {
   return (
     <main className="wrap">
       <div className="bar">
@@ -24,6 +24,12 @@ export default function Home({ lists, onOpen }) {
             </button>
           );
         })}
+        {(adminSession || (lists.reject && lists.reject.is_admin)) && (
+          <button className="big" onClick={onAdmin}>
+            <b>Admin</b>
+            <span>Team and every reviewer's answers</span>
+          </button>
+        )}
       </div>
     </main>
   );

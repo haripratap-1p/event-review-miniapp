@@ -27,6 +27,8 @@ class Settings:
     web_dir: Path | None  # set = also serve the built frontend at /
     tunnel_log: Path
     outbox_db: Path | None  # set = read exact event start and end from the device event store
+    admin_username: str
+    admin_pass_hash: str = field(repr=False)
 
     @property
     def db(self) -> Path:
@@ -58,6 +60,8 @@ class Settings:
             web_dir=Path(web) if web else None,
             tunnel_log=Path(env.get("EVENT_REVIEW_TUNNEL_LOG") or state / "tunnel.log"),
             outbox_db=Path(env["EVENT_REVIEW_OUTBOX_DB"]) if env.get("EVENT_REVIEW_OUTBOX_DB") else None,
+            admin_username=env.get("EVENT_REVIEW_ADMIN_USERNAME") or "haripratap",
+            admin_pass_hash=env.get("EVENT_REVIEW_ADMIN_PASS_HASH", ""),
         )
 
 

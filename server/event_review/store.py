@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     item_id TEXT, kind TEXT, user_id INTEGER, user_name TEXT, verdict TEXT, note TEXT, reasons TEXT, ts TEXT,
     PRIMARY KEY (item_id, user_id));
 CREATE TABLE IF NOT EXISTS visitors (user_id INTEGER PRIMARY KEY, name TEXT, username TEXT, last_seen TEXT);
+CREATE TABLE IF NOT EXISTS admin_tries (user_id INTEGER PRIMARY KEY, fails INTEGER, locked_until REAL);
 """
 
 

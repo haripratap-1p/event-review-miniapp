@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEV_OPEN, INIT, MOCK, USER_ID, loadItem, loadList, sendReview } from "./api.js";
+import { DEV_OPEN, INIT, MOCK, USER_ID, loadItem, loadList, sendReview, setAdminToken } from "./api.js";
 import { createSession } from "./session.js";
 import { nextUnreviewed } from "./logic.js";
 import { haptic, setBackButton, setClosingConfirmation } from "./telegram.js";
 import { verdictLabel } from "./components/VerdictBar.jsx";
 import Event from "./screens/Event.jsx";
+import Admin from "./screens/Admin.jsx";
+import AdminLogin from "./screens/AdminLogin.jsx";
 import Home from "./screens/Home.jsx";
 import List, { filterItems } from "./screens/List.jsx";
 
@@ -62,6 +64,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [toast, setToast] = useState("");
   const [undo, setUndo] = useState(null);
+  const [adminSession, setAdminSession] = useState(false);
   const session = useRef(null);
 
   const markList = useCallback((id, mine, team) => {
@@ -108,6 +111,14 @@ export default function App() {
   }, [load, markList]);
 
   useEffect(() => {
+    if (adminSession && error && error.status === 401) {
+      setAdminToken("");
+      setAdminSession(false);
+      setError(null);
+    }
+  }, [adminSession, error]);
+
+  useEffect(() => {
     if (!undo) return undefined;
     const timer = setTimeout(() => setUndo(null), 5000);
     return () => clearTimeout(timer);
@@ -145,7 +156,7 @@ export default function App() {
     return setBackButton(screen === "event" && !wide ? goList : goHome);
   }, [screen, wide, goHome, goList]);
 
-  if (!INIT && !MOCK) return <Message title="Open from Telegram" text="Open this page from the pinned Review message in the Telegram group." />;
+  if (!INIT && !MOCK && !adminSession) return <AdminLogin onDone={() => { setAdminSession(true); load(); }} />;
   if (error) return errorMessage(error, () => { setDetails({}); load(); });
 
   function openKind(k) { setKind(k); setFilter("todo"); setCurrentId(null); setScreen("list"); }
@@ -176,14 +187,15 @@ export default function App() {
   const position = ordered.findIndex((i) => i.id === currentId);
   const neighbour = (step) => (position >= 0 && ordered[position + step] ? () => openItem(ordered[position + step].id) : null);
   const event = currentId && (
-    <Event key={currentId} detail={details[currentId]} onAnswer={answer} onAdvance={advance} onPrev={neighbour(-1)} onNext={neighbour(1)} onList={wide ? null : goList} />
+    <Event key={currentId} detail={details[currentId]} onAnswer={answer} onAdvance={advance} readOnly={adminSession} onPrev={neighbour(-1)} onNext={neighbour(1)} onList={wide ? null : goList} />
   );
   const list = (
     <List kind={kind} listing={listing} filter={filter} onFilter={setFilter} currentId={currentId} onOpen={openItem} onHome={goHome} />
   );
 
   let body;
-  if (screen === "home") body = <Home lists={lists} onOpen={openKind} />;
+  if (screen === "home") body = <Home lists={lists} onOpen={openKind} onAdmin={() => setScreen("admin")} adminSession={adminSession} />;
+  else if (screen === "admin") body = <main className="wrap"><Admin onHome={goHome} onUnlock={() => { setDetails({}); load(); }} /></main>;
   else if (wide) body = (
     <div className="desk">
       <aside className="side">{list}</aside>

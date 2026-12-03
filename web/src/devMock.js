@@ -36,17 +36,26 @@ function tally(id) {
 const all = () => [...rejects, ...bookmarks];
 const withMine = (item) => { const t = tally(item.id); return { ...item, mine: t.mine, team: t.mine ? t.result : null }; };
 
+let adminOn = false;
+
 export async function handle(path, options = {}) {
   await new Promise((resolve) => setTimeout(resolve, 150));
   const url = new URL(path, location.origin);
+  if (url.pathname === "/api/admin/login") {
+    adminOn = true;
+    return { token: "dev", expires_in: 7200 };
+  }
+  if (url.pathname === "/api/admin/team") {
+    return { people: [{ id: 1, name: "Dev", username: "haripratap", last_seen_ist: "3 Dec 2026, 04:49:52 PM", rejects: 3, bookmarks: 1, ok: 3, bad: 1 }] };
+  }
   if (url.pathname === "/api/items") {
     const kind = url.searchParams.get("kind");
     const items = (kind === "reject" ? rejects : bookmarks).map(withMine);
-    return { me: "Dev", kind, items, total: items.length, to_review: items.filter((i) => !i.mine).length };
+    return { me: "Dev", is_admin: true, admin_on: adminOn, kind, items, total: items.length, to_review: items.filter((i) => !i.mine).length };
   }
   if (url.pathname.startsWith("/api/item/")) {
     const item = all().find((i) => i.id === decodeURIComponent(url.pathname.slice(10)));
-    return { ...withMine(item), event_id: item.id, description: "", clips: item.cameras.map((camera, c) => ({ camera, url: `/dev-clips/${CLIPS[c]}.mp4` })), votes: tally(item.id) };
+    return { ...withMine(item), event_id: item.id, description: "", clips: item.cameras.map((camera, c) => ({ camera, url: `/dev-clips/${CLIPS[c]}.mp4` })), votes: { ...tally(item.id), ...(adminOn ? { all: (votes.get(item.id) || []).map((r) => ({ name: r.name, verdict: r.verdict, reasons: r.reasons, note: r.note, time_ist: "3 Dec 2026, 04:50:00 PM" })) } : {}) } };
   }
   const body = JSON.parse(options.body);
   const rows = (votes.get(body.id) || []).filter((r) => r.user !== "dev");

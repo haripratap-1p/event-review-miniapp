@@ -20,6 +20,8 @@ Event Review Mini App: `web/` (React + Vite, GitHub Pages), `server/` (thor01 AP
   has answered. agree/valid count as ok, disagree/invalid as bad; majority, tie = latest answer.
 - `serve` never posts to Telegram: it only re-points the button of a launcher that `pin` already posted (state file
   `launcher_pin.json`). `pin` is run by hand after approval.
+- Admin: Telegram user with username `EVENT_REVIEW_ADMIN_USERNAME`, or a browser login (no Telegram), plus the pass (scrypt hash in `EVENT_REVIEW_ADMIN_PASS_HASH`); 5 wrong tries lock it for 15 min.
+  `POST /api/admin/login` returns a 2 h HMAC token for `X-Admin-Token`: `/api/admin/team`, every reviewer's answers on each event and the Split filter. A browser admin is read-only. Never commit the pass or its hash.
 - Proxies: `<state>/proxies/<id>_<camera>.mp4` (720p, crf 28, faststart), written to `.partial.mp4` then renamed; served when present.
 - Web: Vite `base: './'` so the same build works on Pages (`/event-review-miniapp/`) and served at `/` by the server.
   Mock mode (`?dev=1`, `?open=<id>`) and `web/dev-fixtures` exist only in `npm run dev`.
