@@ -47,6 +47,9 @@ export default function EventCard({ item }) {
         <Facts
           rows={[
             ["Result", <ResultBadge key="r" result={item.result} />],
+            item.event_start_ist && ["Started", item.event_start_ist],
+            item.event_end_ist && ["Ended", item.event_end_ist],
+            item.event_start_ist && ["Duration", `${item.duration_s} s`],
             ["Subject", item.subject],
             ["Performer", item.performer],
             item.description && ["Detail", item.description],

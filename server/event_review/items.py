@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import IST, KINDS, MAX_NOTE, VERDICTS, get_settings
+from .event_window import event_window
 from .store import db, reviews
 from .viewer import Viewer
 
@@ -50,8 +51,26 @@ class Item:
     def original(self, camera: str) -> Path:
         return self.folder / f"{self.id}_{camera}.mp4"
 
+    @property
+    def window(self) -> tuple | None:
+        return event_window(self.id) if self.kind == "reject" else None
+
+    def cut(self, camera: str) -> tuple | None:
+        window = self.window
+        clip = next((c for c in self.clips if c["camera"] == camera), None)
+        if not window or not clip:
+            return None
+        try:
+            clip_start = datetime.fromisoformat(clip["start"]).timestamp()
+            clip_end = datetime.fromisoformat(clip["end"]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            return None
+        begin, end = max(window[0], clip_start), min(window[1], clip_end)
+        return (begin - clip_start, end - begin) if end > begin else None
+
     def proxy(self, camera: str) -> Path:
-        return get_settings().proxies_dir / f"{self.id}_{camera}.mp4"
+        suffix = "_event" if self.cut(camera) else ""
+        return get_settings().proxies_dir / f"{self.id}_{camera}{suffix}.mp4"
 
     def clip_file(self, camera: str) -> Path | None:
         # 720p proxy when made, else the original; only cameras listed in the sidecar
@@ -146,8 +165,18 @@ def _summary(item: Item) -> dict:
         "has_video": any(item.original(c).is_file() or item.proxy(c).is_file() for c in item.cameras),
     }
     if item.kind == "reject":
+        window = item.window
         return {
             **out,
+            **(
+                {
+                    "event_start_ist": time_ist(window[0]),
+                    "event_end_ist": time_ist(window[1]),
+                    "duration_s": round(window[1] - window[0]),
+                }
+                if window
+                else {}
+            ),
             "event_type": request.get("event_type") or "-",
             "result": result(request),
             "subject": request.get("subject_name") or "-",
@@ -266,8 +295,11 @@ def make_proxies() -> int:
                 source, target = item.original(camera), item.proxy(camera)
                 if target.exists() or not source.is_file():
                     continue
-                partial = target.with_name(f"{target.stem}.partial.mp4")
+                partial = target.with_name(f"{target.stem}.{os.getpid()}.partial.mp4")
                 command = ["nice", "-n", "19", "ffmpeg", "-y", "-loglevel", "error", "-i", str(source)]
+                cut = item.cut(camera)
+                if cut:
+                    command += ["-ss", f"{cut[0]:.3f}", "-t", f"{cut[1]:.3f}"]
                 command += ["-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-an"]
                 command += ["-movflags", "+faststart", str(partial)]
                 try:
